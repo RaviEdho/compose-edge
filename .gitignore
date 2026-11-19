@@ -1,0 +1,9 @@
+.env
+cloudflared/cert.pem
+cloudflared/credentials/
+cloudflared/config.yml
+.DS_Store
+.gateway.env
+.gateway-runtime/
+__pycache__/
+*.pyc

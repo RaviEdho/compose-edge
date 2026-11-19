@@ -1,0 +1,10 @@
+tunnel: your-tunnel-id-here
+credentials-file: /etc/cloudflared/credentials/your-tunnel-id-here.json
+
+ingress:
+  - hostname: example.com
+    service: http://traefik:8080
+  # This is an ingress wildcard only. Do not create wildcard DNS.
+  - hostname: '*.example.com'
+    service: http://traefik:8080
+  - service: http_status:404

@@ -1,0 +1,77 @@
+services:
+  cloudflared:
+    container_name: cloudflared-gateway
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials:/etc/cloudflared/credentials:ro
+    environment:
+      TUNNEL_ID: ${TUNNEL_ID}
+    networks:
+      - gateway_net
+
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:8080
+      - --providers.file.directory=/routes
+      - --providers.providersThrottleDuration=1s
+      - --global.sendAnonymousUsage=false
+      - --global.checkNewVersion=false
+    volumes:
+      - ./.gateway-runtime/routes:/routes:ro
+    networks:
+      - gateway_net
+
+  docker-reader:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    user: "65534:65534"
+    group_add:
+      - "${DOCKER_SOCKET_GID:-111}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - ./docker-reader.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker_control
+
+  controller:
+    image: python:3.14-alpine
+    restart: unless-stopped
+    user: "${GATEWAY_UID:-1001}:${GATEWAY_GID:-1001}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    command: [python, -u, /controller/gateway.py]
+    env_file:
+      - path: ./.gateway.env
+        required: true
+    environment:
+      TUNNEL_ID: ${TUNNEL_ID}
+    volumes:
+      - ./controller:/controller:ro
+      - ./.gateway-runtime/routes:/routes
+      - ./.gateway-runtime/state:/state
+      - type: bind
+        source: ${GATEWAY_DNS_TOKEN_FILE:-${HOME}/.config/cloudflare/gateway-dns-token}
+        target: /run/secrets/cloudflare_dns
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - docker_control
+      - controller_egress
+
+networks:
+  gateway_net:
+    external: true
+  docker_control:
+    internal: true
+  controller_egress:

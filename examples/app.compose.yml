@@ -1,0 +1,13 @@
+services:
+  web:
+    image: nginx:alpine
+    labels:
+      gateway.host: notes.example.com
+      gateway.port: '80'
+      # For a path-based app, use gateway.host: example.com and
+      # gateway.path: /notes. The app must serve content under /notes.
+    networks: [gateway_net]
+
+networks:
+  gateway_net:
+    external: true
